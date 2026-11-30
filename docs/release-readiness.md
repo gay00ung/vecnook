@@ -224,3 +224,5 @@ its contents include a different or shorter marker. Run the installed CLI
 regression from [1.11.3 candidate QA](qa-1.11.3.md) on checkout, packaged and
 registry builds. The changed runtime script and regression require fresh
 source and registry workloads before promotion.
+
+The [checked 1.11.3 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.3-rc.1) records the 24-hour source and registry runs, platform receipts and independent public asset verification.

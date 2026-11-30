@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.11.3
+
+- Keep short fenced code blocks together when using the optional `markdown-v1`
+  chunker. The CLI preserves headings inside fences containing a shorter or
+  different marker, or a marker followed by text. Sync affected files to update
+  their chunks. [#35](https://github.com/gay00ung/vecnook/pull/35)
+- Pair core and Python wheel 1.11.3 with optional companion 0.1.12. The companion
+  pins the exact core version and maps complete segments.
+- The [checked RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.3-rc.1) records three source workloads,
+  four independent registry workloads, 70 document tests, Python wheel and
+  remote tag installations, eight native archives and the public asset checks.
+
+<details>
+<summary>Prerelease history</summary>
+
 ## 1.11.3-rc.1
 
 - Keep small fenced Markdown blocks together in the optional `markdown-v1`
@@ -8,6 +23,8 @@
   block. The installed CLI regression checks the original text and line ranges.
 - Pair core `1.11.3-rc.1`, Python wheel `1.11.3rc1` and optional companion
   `0.1.12-rc.1`. [1.11.3 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.3.md)
+
+</details>
 
 ## 1.11.2
 
