@@ -136,6 +136,50 @@ class NativeCliTests(unittest.TestCase):
                 self.native("docs-import-jsonl", invalid, "--db", target, success=False)
                 self.assertFalse(target.exists())
 
+    def test_jsonl_restores_a_valid_document_over_the_legacy_row_limit(self):
+        collection = self.root / "source"
+        archive = self.root / "wide-document.jsonl"
+        restored = self.root / "restored"
+        batch = self.root / "document.tsv"
+        identifier = 2**64 - 1
+        vector = [-1e15] * 4095 + [-0.0]
+        # JSON escaping and decimal attributes expand an otherwise valid payload.
+        chunk = fixture.search.Chunk("\x01" * 1021 + ".md", 1, 1, "\x01" * 5997 + "한")
+        tags = ["\x01" * 112 + str(i) for i in range(3)]
+        maximum = float.fromhex("0x1.fffffffffffffp+1023")
+        numbers = {f"value{i}": maximum for i in range(32)}
+        payload = fixture.search.encode_document(identifier, chunk, tags, numbers)
+        coordinates = fixture.search.coordinates(vector)
+        batch.write_text(f"put\t{identifier}\t{coordinates}\t{payload}\n", encoding="utf-8")
+
+        self.native("docs-init", self.root, collection.name, 4096, "caller-owned-row-limit-test", "l2")
+        self.native("docs-batch", "--db", collection, batch)
+        before = json.loads(self.native("docs-inspect", "--db", collection))["documents"]
+        self.native("docs-export-jsonl", "--db", collection, "--output", archive)
+        header, row = archive.read_bytes().splitlines(keepends=True)
+        row_limit = 192 * 1024
+        self.assertGreater(len(row), 128 * 1024)
+        self.assertLess(len(row), row_limit)
+        self.native("docs-import-jsonl", archive, "--db", restored)
+        after = json.loads(self.native("docs-inspect", "--db", restored))["documents"]
+        self.assertEqual(after, before)
+        self.assertEqual(struct.pack("<4096f", *after[0]["vector"]), struct.pack("<4096f", *vector))
+
+        padded = self.root / "row-at-limit.jsonl"
+        exact = row[:-1].ljust(row_limit - 2) + b"\r\n"
+        self.assertEqual(len(exact), row_limit)
+        padded.write_bytes(header + exact)
+        exact_db = self.root / "restored-at-limit"
+        self.native("docs-import-jsonl", padded, "--db", exact_db)
+        self.assertEqual(json.loads(self.native("docs-inspect", "--db", exact_db))["documents"], before)
+
+        oversized = self.root / "row-over-limit.jsonl"
+        oversized.write_bytes(header + exact[:-2] + b" \r\n")
+        refused = self.root / "restore-over-limit"
+        self.native("docs-import-jsonl", oversized, "--db", refused, success=False)
+        self.assertFalse(refused.exists())
+        self.assertEqual(json.loads(self.native("docs-inspect", "--db", collection))["documents"], before)
+
     def test_jsonl_export_matches_restore_document_limit(self):
         collection = self.root / "source"
         archive = self.root / "restorable.jsonl"

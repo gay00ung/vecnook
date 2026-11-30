@@ -21,6 +21,8 @@ import re
 
 MAX_FILE = 1024 * 1024
 MAX_JSONL_BYTES = 512 * MAX_FILE
+# A row can contain 4,096 coordinates and an escaped document payload.
+MAX_JSONL_ROW_BYTES = 192 * 1024
 MAX_TOTAL = 32 * MAX_FILE
 MAX_CHUNKS = 10_000
 CHUNK_BYTES = 3000
@@ -685,7 +687,13 @@ def export_jsonl(args, _client):
     def output_lines():
         yield (json.dumps(header, ensure_ascii=False) + "\n").encode("utf-8")
         for document in documents:
-            yield (json.dumps(document, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+            line = (json.dumps(document, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8")
+            if len(line) > MAX_JSONL_ROW_BYTES:
+                raise ValueError(
+                    "JSONL document exceeds the 192 KiB import row limit. "
+                    "Use docs-export and docs-import for larger rows."
+                )
+            yield line
 
     # Measure the exact UTF-8 bytes before claiming the destination.
     total_bytes = 0
@@ -708,7 +716,7 @@ def import_jsonl(args, _client):
     source = Path(args.input)
     if source.stat().st_size > MAX_JSONL_BYTES:
         raise ValueError("JSONL input exceeds 512 MiB")
-    with source.open(encoding="utf-8") as stream:
+    with source.open(encoding="utf-8", newline="") as stream:
         header = json.loads(stream.readline(64*1024))
         if not isinstance(header, dict) or header.get("type") != "vecnook_collection" or type(header.get("schema_version")) is not int or header["schema_version"] != 1:
             raise ValueError("unsupported JSONL collection header")
@@ -722,10 +730,10 @@ def import_jsonl(args, _client):
         if metric is None:
             raise ValueError("unsupported JSONL metric")
         while True:
-            line = stream.readline(128*1024)
+            line = stream.readline(MAX_JSONL_ROW_BYTES + 1)
             if not line:
                 break
-            if not line.endswith("\n") or len(line.encode()) > 128*1024:
+            if not line.endswith(("\n", "\r")) or len(line.encode("utf-8")) > MAX_JSONL_ROW_BYTES:
                 raise ValueError("JSONL row too long or missing final newline")
             d = json.loads(line)
             if not isinstance(d, dict) or any(not isinstance(d.get(k), str) for k in ["id", "source", "text"]) or not isinstance(d.get("vector"), list) or not isinstance(d.get("tags"), list) or any(not isinstance(tag, str) for tag in d["tags"]):

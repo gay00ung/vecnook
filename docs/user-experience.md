@@ -182,9 +182,9 @@ The first JSONL line is a `vecnook_collection` schema-v1 header containing the
 embedding space. Each later line holds a document with a canonical decimal-string
 ID and original `vector`, text, source, lines, tags and optional numbers/dates.
 Finite f32 values, including signed zero, round-trip through native parsing.
-JSONL export checks the import limits of 10,000 documents and 512 MiB before
-creating the output. For collections or archives that exceed either limit, use
-the native binary transfer.
+JSONL export checks the shared import limits of 10,000 documents, 192 KiB of
+UTF-8 per document row and 512 MiB overall before creating the output. Use the
+native binary transfer for collections or archives beyond those limits.
 
 ```bash
 vecnook docs-export --db data/notes data/notes.bin
