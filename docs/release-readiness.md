@@ -226,3 +226,10 @@ registry builds. The changed runtime script and regression require fresh
 source and registry workloads before promotion.
 
 The [checked 1.11.3 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.3-rc.1) records the 24-hour source and registry runs, platform receipts and independent public asset verification.
+
+## 1.11.4 JSONL row candidate
+
+The shared 192 KiB UTF-8 row limit lets the CLI restore wide valid document
+lines emitted by earlier versions. The packaged script and installed-CLI
+regression change the source fingerprint. Follow [1.11.4 candidate QA](qa-1.11.4.md)
+for the fresh source, actual registry, tag, native and stable gates.

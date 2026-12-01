@@ -134,8 +134,8 @@ bytes; larger documents need application-owned chunking and distinct IDs. The
 source label permits 1..1,024 UTF-8 bytes and model identity 1..512, without NUL.
 Up to 32 distinct nonempty tags permit 128 UTF-8 bytes each, without NUL. Vectors
 have 1..4,096 finite f32-roundable coordinates; JSON booleans, NaN and overflow
-are rejected. The header and document row retain the existing 64/128 KiB JSONL
-limits. Validation finishes before the output is opened; filesystem write errors
+are rejected. The adapter emits JSONL headers up to 64 KiB and document rows up to 128 KiB
+for compatibility with earlier CLIs. Validation finishes before the output is opened; filesystem write errors
 can still leave a partial new file to inspect. PDF parsing, automatic chunking,
 folder synchronization and model calls are outside this example.
 
@@ -207,7 +207,8 @@ main file without its WAL. [SQLite URI rules](https://www.sqlite.org/uri.html) Â
 
 Limits are 8 KiB UTF-8 SQL, 128 KiB SQLite value/row, 10,000 result documents and
 32 MiB total encoded JSONL. Existing source/text/tag/typed-attribute, 1..4096
-vector-dimension and 64/128 KiB JSONL header/row limits still apply. All rows are
+vector-dimension limits still apply. The adapter emits JSONL headers up to 64 KiB
+and rows up to 128 KiB for compatibility with earlier CLIs. All rows are
 validated before the output is exclusively created; an existing path is never
 overwritten. Validation errors create no output. A later filesystem write failure
 may leave a partial new file, which must be inspected before retrying.
