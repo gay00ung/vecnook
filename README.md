@@ -40,14 +40,14 @@ Vecnook targets bounded, local datasets with one mutable database handle. The mu
 
 ## Quick start
 
-Requires **Rust 1.89+**. The commands below target **1.11.4-rc.1**. [1.11.4 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.4.md)
+Requires **Rust 1.89+**. The commands below target **1.11.4-rc.2**. [1.11.4 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.4.md)
 
 <a id="embed-a-database"></a>
 
 ### Rust library
 
 ```bash
-cargo add vecnook@=1.11.4-rc.1
+cargo add vecnook@=1.11.4-rc.2
 ```
 
 `VectorIndex` is an in-memory index. `Database` adds synced writes, locking, checkpoints, backups, and recovery.
@@ -82,7 +82,7 @@ fn main() -> Result<()> {
 ### Command line
 
 ```bash
-cargo install vecnook --version '=1.11.4-rc.1' --locked
+cargo install vecnook --version '=1.11.4-rc.2' --locked
 vecnook demo data/first-demo
 vecnook demo data/first-demo 1
 ```

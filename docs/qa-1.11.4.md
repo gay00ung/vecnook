@@ -12,8 +12,14 @@ document fields. It checks a CRLF row at the boundary and one byte beyond it.
 CLI JSON v1, native storage, default search and companion full-segment mmap
 retain their contracts.
 
-The candidate comprises core 1.11.4-rc.1, Python wheel 1.11.4rc1 and companion
-0.1.13-rc.1. Use [releasing](releasing.md) and [release readiness](release-readiness.md).
+The candidate comprises core 1.11.4-rc.2, Python wheel 1.11.4rc2 and companion
+0.1.13-rc.2. Use [releasing](releasing.md) and [release readiness](release-readiness.md).
+
+The RC1 source runs completed. The Windows 11 ARM64 jobs on the RC1 merge
+reported ReFS for the distribution directory, so the NTFS publication gate
+stayed closed. RC2 routes Windows distribution builds, consumer data and
+temporary files to a verified NTFS volume. Both Windows runners must record
+NTFS in the receipts for the actual test directory.
 
 ## Source candidate
 

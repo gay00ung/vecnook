@@ -126,27 +126,50 @@ jobs:
         run: python tools/check_links.py
       - name: Release evidence contracts
         run: python -m unittest discover -s tools -p 'test_*.py'
+      - name: Select an NTFS location for Windows distribution checks
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $path = Join-Path $env:LOCALAPPDATA ("vecnook-ci-" + [guid]::NewGuid().ToString('N').Substring(0, 12))
+          $root = New-Item -ItemType Directory -Path $path
+          $probe = New-Item -ItemType File -Path (Join-Path $root.FullName 'volume-probe')
+          $volume = Get-Volume -FilePath $probe.FullName
+          if ($volume.FileSystem -ne 'NTFS') {
+            throw "Windows distribution checks require NTFS at $($root.FullName), found $($volume.FileSystem)"
+          }
+          $temporary = New-Item -ItemType Directory -Path (Join-Path $root.FullName 'tmp')
+          $location = $root.FullName.Replace('\', '/')
+          $tempPath = $temporary.FullName.Replace('\', '/')
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value @(
+            "VECNOOK_DISTRIBUTION_ROOT=$location"
+            "TEMP=$tempPath"
+            "TMP=$tempPath"
+            "TMPDIR=$tempPath"
+          )
+          Write-Host "Windows distribution root $location uses $($volume.FileSystem)"
       - name: Fresh packaged consumers
         run: |
           package=$(find target/package -maxdepth 1 -name 'vecnook-*.crate' -print -quit)
-          python tools/check_distribution.py --crate "$package" --toolchain "${{ matrix.rust }}" --output work/packaged-consumer
+          python tools/check_distribution.py --crate "$package" --toolchain "${{ matrix.rust }}" --output "${VECNOOK_DISTRIBUTION_ROOT:-work}/packaged-consumer"
       - name: Preserve source-candidate distribution receipts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: packaged-distribution-${{ matrix.os }}-${{ matrix.rust }}
-          path: work/packaged-consumer/receipt.json
+          path: ${{ env.VECNOOK_DISTRIBUTION_ROOT || 'work' }}/packaged-consumer/receipt.json
+          if-no-files-found: error
           retention-days: 30
       - name: Actual registry consumers
         if: steps.registry.outputs.version != ''
         env:
           VECNOOK_REGISTRY_VERSION: ${{ steps.registry.outputs.version }}
-        run: python tools/check_distribution.py --registry "$VECNOOK_REGISTRY_VERSION" --toolchain "${{ matrix.rust }}" --output work/registry-consumer
+        run: python tools/check_distribution.py --registry "$VECNOOK_REGISTRY_VERSION" --toolchain "${{ matrix.rust }}" --output "${VECNOOK_DISTRIBUTION_ROOT:-work}/registry-consumer"
       - name: Preserve registry distribution receipts
         if: steps.registry.outputs.version != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distribution-${{ matrix.os }}-${{ matrix.rust }}
-          path: work/registry-consumer/receipt.json
+          path: ${{ env.VECNOOK_DISTRIBUTION_ROOT || 'work' }}/registry-consumer/receipt.json
+          if-no-files-found: error
           retention-days: 30
       - name: Actual optional adapter registry consumers
         if: steps.registry.outputs.version != ''
@@ -154,11 +177,12 @@ jobs:
           VECNOOK_REGISTRY_VERSION: ${{ steps.registry.outputs.version }}
         run: |
           adapter_version=$(python -c 'import tomllib; print(tomllib.load(open("extensions/accel/Cargo.toml", "rb"))["package"]["version"])')
-          python tools/check_acceleration.py --registry "$adapter_version" --core-registry "$VECNOOK_REGISTRY_VERSION" --toolchain "${{ matrix.rust }}" --output work/acceleration-registry-consumer
+          python tools/check_acceleration.py --registry "$adapter_version" --core-registry "$VECNOOK_REGISTRY_VERSION" --toolchain "${{ matrix.rust }}" --output "${VECNOOK_DISTRIBUTION_ROOT:-work}/acceleration-registry-consumer"
       - name: Preserve optional adapter registry receipts
         if: steps.registry.outputs.version != ''
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: acceleration-distribution-${{ matrix.os }}-${{ matrix.rust }}
-          path: work/acceleration-registry-consumer/receipt.json
+          path: ${{ env.VECNOOK_DISTRIBUTION_ROOT || 'work' }}/acceleration-registry-consumer/receipt.json
+          if-no-files-found: error
           retention-days: 30

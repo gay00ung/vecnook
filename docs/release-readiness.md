@@ -233,3 +233,5 @@ The shared 192 KiB UTF-8 row limit lets the CLI restore wide valid document
 lines emitted by earlier versions. The packaged script and installed-CLI
 regression change the source fingerprint. Follow [1.11.4 candidate QA](qa-1.11.4.md)
 for the fresh source, actual registry, tag, native and stable gates.
+Windows distribution checks use a verified NTFS directory for both the source
+package and registry consumers, including their temporary files.
