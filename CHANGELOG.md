@@ -1,12 +1,14 @@
 # Changelog
 
-## 1.11.4-rc.1
+## 1.11.4-rc.2
 
 - Restore valid JSONL documents with a per-row limit of 192 KiB. Both CLI
   commands check that same UTF-8 limit before claiming a destination. Earlier
   exports with a wide valid row now restore their original fields and f32 bits.
-- Candidate versions are core 1.11.4-rc.1, Python wheel 1.11.4rc1 and optional
-  companion 0.1.13-rc.1. [1.11.4 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.4.md)
+- Run Windows distribution checks in a verified NTFS directory even when
+  the hosted runner's checkout is on ReFS.
+- Candidate versions are core 1.11.4-rc.2, Python wheel 1.11.4rc2 and optional
+  companion 0.1.13-rc.2. [1.11.4 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.4.md)
 
 ## 1.11.3
 
