@@ -237,3 +237,10 @@ Windows distribution checks use a verified NTFS directory for both the source
 package and registry consumers, including their temporary files.
 
 The [checked 1.11.4 RC2](https://github.com/gay00ung/vecnook/releases/tag/v1.11.4-rc.2) records the two actual NTFS platform pairs, 24-hour runs, installed packages and independently verified public assets.
+
+## 1.11.5 snapshot file reads candidate
+
+The default exact search batches contiguous positional reads in ascending ID
+order. The runtime and regression changes require a fresh candidate and both
+source and actual registry evidence. Run the exact installed CLI searches and
+paired core/companion validation in [1.11.5 candidate QA](qa-1.11.5.md).
