@@ -29,6 +29,7 @@ const MAX_SEGMENTS: usize = 1024;
 const MAX_SEGMENT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_RESULTS: usize = 10_000;
+const EXACT_SCAN_READ_BYTES: usize = 64 * 1024;
 
 /// Upper bounds for one publication. These do not change the legacy database.
 #[derive(Clone, Copy, Debug)]
@@ -532,7 +533,8 @@ pub struct Snapshot {
     root: PathBuf,
     manifest: Manifest,
     files: Vec<SegmentFile>,
-    readers: Vec<Box<dyn SegmentReader>>,
+    readers: Option<Vec<Box<dyn SegmentReader>>>,
+    lock_shared: fn(&File) -> io::Result<()>,
     _pin: Arc<Pin>,
 }
 impl Snapshot {
@@ -540,15 +542,37 @@ impl Snapshot {
     /// manifest, segment boundaries, checksums, original vectors and UTF-8.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         storage::ensure_platform()?;
+        Self::open_locked(path.as_ref(), File::lock_shared)
+    }
+
+    /// Open an existing store on ARM64 Android using a platform shared lock.
+    ///
+    /// The lock function must acquire a shared advisory lock on the supplied
+    /// file and leave it held until the file closes. Opening fails on lock
+    /// errors. Use files in an app-private directory and keep the generations
+    /// immutable while readers are open.
+    #[cfg(all(
+        feature = "android-snapshot",
+        target_os = "android",
+        target_arch = "aarch64"
+    ))]
+    pub fn open_android(
+        path: impl AsRef<Path>,
+        lock_shared: fn(&File) -> io::Result<()>,
+    ) -> Result<Self> {
+        Self::open_locked(path.as_ref(), lock_shared)
+    }
+
+    fn open_locked(path: &Path, lock_shared: fn(&File) -> io::Result<()>) -> Result<Self> {
         let root = fs::canonicalize(path)?;
         let (config, space) = format::read_store(&root)?;
         let gate = File::open(root.join("GATE"))?;
-        gate.lock_shared()?;
+        lock_shared(&gate)?;
         let (generation, crc) =
             format::current(&root)?.ok_or_else(|| Error::Corrupt("missing CURRENT".into()))?;
         let directory = root.join(generation_name(generation));
         let lease = File::open(directory.join("LEASE"))?;
-        lease.lock_shared()?;
+        lock_shared(&lease)?;
         let pin = Arc::new(Pin { _lease: lease });
         drop(gate);
         let manifest = format::read_manifest(&directory, crc)?;
@@ -568,21 +592,18 @@ impl Snapshot {
                 _pin: pin.clone(),
             });
         }
-        let readers = files
-            .iter()
-            .map(|file| Box::new(file.clone()) as Box<dyn SegmentReader>)
-            .collect();
         Ok(Self {
             root,
             manifest,
             files,
-            readers,
+            readers: None,
+            lock_shared,
             _pin: pin,
         })
     }
     /// Open CURRENT again. This view and its original-reader pin remain unchanged.
     pub fn refresh(&self) -> Result<Self> {
-        let next = Self::open(&self.root)?;
+        let next = Self::open_locked(&self.root, self.lock_shared)?;
         if next.space() != self.space() || next.manifest.config != self.manifest.config {
             return Err(Error::EmbeddingMismatch);
         }
@@ -655,15 +676,65 @@ impl Snapshot {
             format::validate_source(reader.as_ref(), *info)?;
             readers.push(reader);
         }
-        self.readers = readers;
+        self.readers = Some(readers);
         Ok(self)
+    }
+    fn segment_reader(&self, segment: u32) -> &dyn SegmentReader {
+        let index = segment as usize;
+        match &self.readers {
+            Some(readers) => readers[index].as_ref(),
+            None => &self.files[index],
+        }
+    }
+    fn encoded_record_len(&self, entry: Entry) -> usize {
+        12 + self.space().dimensions * 4 + entry.metadata_len as usize
+    }
+    fn read_search_batch(&self, start: usize, bytes: &mut Vec<u8>) -> Result<usize> {
+        let first = self.manifest.entries[start];
+        let first_len = self.encoded_record_len(first);
+        let mut length = first_len;
+        let mut end = start + 1;
+
+        // Batch physically adjacent records in ID order for the default file reader.
+        // Custom readers keep receiving individual record reads.
+        if self.readers.is_none() {
+            for &entry in &self.manifest.entries[end..] {
+                let next_len = self.encoded_record_len(entry);
+                if entry.segment != first.segment
+                    || entry.offset as usize != first.offset as usize + length
+                    || length + next_len > EXACT_SCAN_READ_BYTES
+                {
+                    break;
+                }
+                length += next_len;
+                end += 1;
+            }
+        }
+
+        let source = self.segment_reader(first.segment);
+        let offset = u64::from(first.offset);
+        bytes.resize(length, 0);
+        match source.read_exact_at(offset, bytes) {
+            Ok(()) => Ok(end),
+            Err(_) if end > start + 1 => {
+                // A later record may be unreadable. Keep reporting the first error
+                // in ID order, after visiting the records that can still be read.
+                bytes.truncate(first_len);
+                source.read_exact_at(offset, bytes)?;
+                Ok(start + 1)
+            }
+            Err(error) => Err(error.into()),
+        }
     }
     fn read_record(&self, number: usize) -> Result<Record> {
         let entry = self.manifest.entries[number];
-        let length = 12 + self.space().dimensions * 4 + entry.metadata_len as usize;
-        let mut bytes = vec![0; length];
-        self.readers[entry.segment as usize].read_exact_at(u64::from(entry.offset), &mut bytes)?;
-        let mut reader = storage::Reader::new(&bytes);
+        let mut bytes = vec![0; self.encoded_record_len(entry)];
+        self.segment_reader(entry.segment)
+            .read_exact_at(u64::from(entry.offset), &mut bytes)?;
+        self.decode_record(entry, &bytes)
+    }
+    fn decode_record(&self, entry: Entry, bytes: &[u8]) -> Result<Record> {
+        let mut reader = storage::Reader::new(bytes);
         if reader.u64()? != entry.id || reader.u32()? != entry.metadata_len {
             return Err(Error::Corrupt(
                 "generation record no longer matches manifest".into(),
@@ -703,8 +774,17 @@ impl Snapshot {
         self.validate_query(query, k)?;
         let mut heap = BinaryHeap::new();
         let mut eligible = 0;
-        for number in 0..self.len() {
-            let record = self.read_record(number)?;
+        let mut bytes = Vec::new();
+        let mut batch_end = 0;
+        let mut offset = 0;
+        for (number, &entry) in self.manifest.entries.iter().enumerate() {
+            if number == batch_end {
+                batch_end = self.read_search_batch(number, &mut bytes)?;
+                offset = 0;
+            }
+            let end = offset + self.encoded_record_len(entry);
+            let record = self.decode_record(entry, &bytes[offset..end])?;
+            offset = end;
             if !filter(record.id, &record.metadata) {
                 continue;
             }
@@ -774,6 +854,7 @@ impl Snapshot {
         directory: impl AsRef<Path>,
         options: QuantizedCacheOptions,
     ) -> Result<QuantizedCacheInfo> {
+        storage::ensure_platform()?;
         quantized_cache::prepare(self, directory.as_ref(), options)
     }
     /// Open a fully validated derived cache without allocating all int8 codes.
