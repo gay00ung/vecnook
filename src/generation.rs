@@ -29,6 +29,7 @@ const MAX_SEGMENTS: usize = 1024;
 const MAX_SEGMENT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
 const MAX_RESULTS: usize = 10_000;
+const EXACT_SCAN_READ_BYTES: usize = 64 * 1024;
 
 /// Upper bounds for one publication. These do not change the legacy database.
 #[derive(Clone, Copy, Debug)]
@@ -532,7 +533,7 @@ pub struct Snapshot {
     root: PathBuf,
     manifest: Manifest,
     files: Vec<SegmentFile>,
-    readers: Vec<Box<dyn SegmentReader>>,
+    readers: Option<Vec<Box<dyn SegmentReader>>>,
     lock_shared: fn(&File) -> io::Result<()>,
     _pin: Arc<Pin>,
 }
@@ -591,15 +592,11 @@ impl Snapshot {
                 _pin: pin.clone(),
             });
         }
-        let readers = files
-            .iter()
-            .map(|file| Box::new(file.clone()) as Box<dyn SegmentReader>)
-            .collect();
         Ok(Self {
             root,
             manifest,
             files,
-            readers,
+            readers: None,
             lock_shared,
             _pin: pin,
         })
@@ -679,15 +676,65 @@ impl Snapshot {
             format::validate_source(reader.as_ref(), *info)?;
             readers.push(reader);
         }
-        self.readers = readers;
+        self.readers = Some(readers);
         Ok(self)
+    }
+    fn segment_reader(&self, segment: u32) -> &dyn SegmentReader {
+        let index = segment as usize;
+        match &self.readers {
+            Some(readers) => readers[index].as_ref(),
+            None => &self.files[index],
+        }
+    }
+    fn encoded_record_len(&self, entry: Entry) -> usize {
+        12 + self.space().dimensions * 4 + entry.metadata_len as usize
+    }
+    fn read_search_batch(&self, start: usize, bytes: &mut Vec<u8>) -> Result<usize> {
+        let first = self.manifest.entries[start];
+        let first_len = self.encoded_record_len(first);
+        let mut length = first_len;
+        let mut end = start + 1;
+
+        // Batch physically adjacent records in ID order for the default file reader.
+        // Custom readers keep receiving individual record reads.
+        if self.readers.is_none() {
+            for &entry in &self.manifest.entries[end..] {
+                let next_len = self.encoded_record_len(entry);
+                if entry.segment != first.segment
+                    || entry.offset as usize != first.offset as usize + length
+                    || length + next_len > EXACT_SCAN_READ_BYTES
+                {
+                    break;
+                }
+                length += next_len;
+                end += 1;
+            }
+        }
+
+        let source = self.segment_reader(first.segment);
+        let offset = u64::from(first.offset);
+        bytes.resize(length, 0);
+        match source.read_exact_at(offset, bytes) {
+            Ok(()) => Ok(end),
+            Err(_) if end > start + 1 => {
+                // A later record may be unreadable. Keep reporting the first error
+                // in ID order, after visiting the records that can still be read.
+                bytes.truncate(first_len);
+                source.read_exact_at(offset, bytes)?;
+                Ok(start + 1)
+            }
+            Err(error) => Err(error.into()),
+        }
     }
     fn read_record(&self, number: usize) -> Result<Record> {
         let entry = self.manifest.entries[number];
-        let length = 12 + self.space().dimensions * 4 + entry.metadata_len as usize;
-        let mut bytes = vec![0; length];
-        self.readers[entry.segment as usize].read_exact_at(u64::from(entry.offset), &mut bytes)?;
-        let mut reader = storage::Reader::new(&bytes);
+        let mut bytes = vec![0; self.encoded_record_len(entry)];
+        self.segment_reader(entry.segment)
+            .read_exact_at(u64::from(entry.offset), &mut bytes)?;
+        self.decode_record(entry, &bytes)
+    }
+    fn decode_record(&self, entry: Entry, bytes: &[u8]) -> Result<Record> {
+        let mut reader = storage::Reader::new(bytes);
         if reader.u64()? != entry.id || reader.u32()? != entry.metadata_len {
             return Err(Error::Corrupt(
                 "generation record no longer matches manifest".into(),
@@ -727,8 +774,17 @@ impl Snapshot {
         self.validate_query(query, k)?;
         let mut heap = BinaryHeap::new();
         let mut eligible = 0;
-        for number in 0..self.len() {
-            let record = self.read_record(number)?;
+        let mut bytes = Vec::new();
+        let mut batch_end = 0;
+        let mut offset = 0;
+        for (number, &entry) in self.manifest.entries.iter().enumerate() {
+            if number == batch_end {
+                batch_end = self.read_search_batch(number, &mut bytes)?;
+                offset = 0;
+            }
+            let end = offset + self.encoded_record_len(entry);
+            let record = self.decode_record(entry, &bytes[offset..end])?;
+            offset = end;
             if !filter(record.id, &record.metadata) {
                 continue;
             }
