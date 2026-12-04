@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.11.4
+
+- Restore valid wide JSONL rows exported by prior releases. The CLI checks the
+  same 192 KiB UTF-8 row bound during export and import. [#37](https://github.com/gay00ung/vecnook/pull/37)
+- Run Windows distribution validation in a verified NTFS directory on both
+  Windows runners. [#38](https://github.com/gay00ung/vecnook/pull/38)
+- Pair core and Python wheel 1.11.4 with optional companion 0.1.13. The companion
+  pins the exact core version and maps complete segments.
+- The [checked 1.11.4 RC2](https://github.com/gay00ung/vecnook/releases/tag/v1.11.4-rc.2) records three source and four actual registry workloads,
+  71 document tests, both remote tag installs, eight native archives and
+  independent verification of all public release assets.
+
+<details>
+<summary>Prerelease history</summary>
+
 ## 1.11.4-rc.2
 
 - Restore valid JSONL documents with a per-row limit of 192 KiB. Both CLI
@@ -9,6 +24,8 @@
   the hosted runner's checkout is on ReFS.
 - Candidate versions are core 1.11.4-rc.2, Python wheel 1.11.4rc2 and optional
   companion 0.1.13-rc.2. [1.11.4 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.4.md)
+
+</details>
 
 ## 1.11.3
 
