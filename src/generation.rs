@@ -533,6 +533,7 @@ pub struct Snapshot {
     manifest: Manifest,
     files: Vec<SegmentFile>,
     readers: Vec<Box<dyn SegmentReader>>,
+    lock_shared: fn(&File) -> io::Result<()>,
     _pin: Arc<Pin>,
 }
 impl Snapshot {
@@ -540,15 +541,37 @@ impl Snapshot {
     /// manifest, segment boundaries, checksums, original vectors and UTF-8.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         storage::ensure_platform()?;
+        Self::open_locked(path.as_ref(), File::lock_shared)
+    }
+
+    /// Open an existing store on ARM64 Android using a platform shared lock.
+    ///
+    /// The lock function must acquire a shared advisory lock on the supplied
+    /// file and leave it held until the file closes. Opening fails on lock
+    /// errors. Use files in an app-private directory and keep the generations
+    /// immutable while readers are open.
+    #[cfg(all(
+        feature = "android-snapshot",
+        target_os = "android",
+        target_arch = "aarch64"
+    ))]
+    pub fn open_android(
+        path: impl AsRef<Path>,
+        lock_shared: fn(&File) -> io::Result<()>,
+    ) -> Result<Self> {
+        Self::open_locked(path.as_ref(), lock_shared)
+    }
+
+    fn open_locked(path: &Path, lock_shared: fn(&File) -> io::Result<()>) -> Result<Self> {
         let root = fs::canonicalize(path)?;
         let (config, space) = format::read_store(&root)?;
         let gate = File::open(root.join("GATE"))?;
-        gate.lock_shared()?;
+        lock_shared(&gate)?;
         let (generation, crc) =
             format::current(&root)?.ok_or_else(|| Error::Corrupt("missing CURRENT".into()))?;
         let directory = root.join(generation_name(generation));
         let lease = File::open(directory.join("LEASE"))?;
-        lease.lock_shared()?;
+        lock_shared(&lease)?;
         let pin = Arc::new(Pin { _lease: lease });
         drop(gate);
         let manifest = format::read_manifest(&directory, crc)?;
@@ -577,12 +600,13 @@ impl Snapshot {
             manifest,
             files,
             readers,
+            lock_shared,
             _pin: pin,
         })
     }
     /// Open CURRENT again. This view and its original-reader pin remain unchanged.
     pub fn refresh(&self) -> Result<Self> {
-        let next = Self::open(&self.root)?;
+        let next = Self::open_locked(&self.root, self.lock_shared)?;
         if next.space() != self.space() || next.manifest.config != self.manifest.config {
             return Err(Error::EmbeddingMismatch);
         }
@@ -774,6 +798,7 @@ impl Snapshot {
         directory: impl AsRef<Path>,
         options: QuantizedCacheOptions,
     ) -> Result<QuantizedCacheInfo> {
+        storage::ensure_platform()?;
         quantized_cache::prepare(self, directory.as_ref(), options)
     }
     /// Open a fully validated derived cache without allocating all int8 codes.

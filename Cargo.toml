@@ -20,6 +20,9 @@ path = "src/lib.rs"
 name = "vecnook"
 path = "src/main.rs"
 
+[features]
+android-snapshot = []
+
 [dependencies]
 
 [package.metadata.docs.rs]
