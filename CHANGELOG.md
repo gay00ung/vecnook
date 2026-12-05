@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.11.5-rc.1
+
+- Batch reads of physically contiguous records during exact snapshot searches
+  with the default file reader. Reuse the read buffer while retaining the
+  original ID order, f32 vectors, distance arithmetic and metadata.
+- Preserve individual positional reads for replacement segment readers,
+  including companion full-segment mmap. Cover batch boundaries, filter
+  ordering and partial read errors with regression tests.
+- Candidate versions are core 1.11.5-rc.1, Python wheel 1.11.5rc1 and optional
+  companion 0.1.14-rc.1. Follow [1.11.5 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.5.md).
+
 ## 1.11.4
 
 - Restore valid wide JSONL rows exported by prior releases. The CLI checks the
