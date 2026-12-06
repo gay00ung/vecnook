@@ -40,14 +40,14 @@ Vecnook targets bounded, local datasets with one mutable database handle. The mu
 
 ## Quick start
 
-Requires **Rust 1.89+**. The commands below target **1.11.5-rc.1**. [checked 1.11.4 RC2](https://github.com/gay00ung/vecnook/releases/tag/v1.11.4-rc.2)
+Requires **Rust 1.89+**. The commands below target **1.11.5**. [checked 1.11.5 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.5-rc.1)
 
 <a id="embed-a-database"></a>
 
 ### Rust library
 
 ```bash
-cargo add vecnook@=1.11.5-rc.1
+cargo add vecnook@=1.11.5
 ```
 
 `VectorIndex` is an in-memory index. `Database` adds synced writes, locking, checkpoints, backups, and recovery.
@@ -82,7 +82,7 @@ fn main() -> Result<()> {
 ### Command line
 
 ```bash
-cargo install vecnook --version '=1.11.5-rc.1' --locked
+cargo install vecnook --version '=1.11.5' --locked
 vecnook demo data/first-demo
 vecnook demo data/first-demo 1
 ```
@@ -147,6 +147,8 @@ This earlier session used the original RC1-code binary and three fresh processes
 ## Releases
 
 **1.11.3** keeps nested fence markers inside the original Markdown code block when using `markdown-v1`. [checked 1.11.3 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.3-rc.1)
+
+**1.11.5** groups adjacent original records for exact searches with the default snapshot reader. [checked 1.11.5 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.5-rc.1)
 
 **1.11.4** restores wide valid JSONL documents with a shared 192 KiB row limit. [checked 1.11.4 RC2](https://github.com/gay00ung/vecnook/releases/tag/v1.11.4-rc.2)
 
