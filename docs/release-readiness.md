@@ -244,3 +244,5 @@ The default exact search batches contiguous positional reads in ascending ID
 order. The runtime and regression changes require a fresh candidate and both
 source and actual registry evidence. Run the exact installed CLI searches and
 paired core/companion validation in [1.11.5 candidate QA](qa-1.11.5.md).
+
+The [checked 1.11.5 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.5-rc.1) records the two actual NTFS platform pairs, 24-hour runs, installed packages and independently verified public assets.

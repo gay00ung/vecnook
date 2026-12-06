@@ -44,3 +44,43 @@ independent annotated-tag installs, tag CI and all eight native artifacts.
 Compare public assets by server digest and size, independent unauthenticated
 downloads and SHA256SUMS. Perform separate stable promotion and verify the
 actual formal release and the paired packages before declaring it complete.
+
+## Completed RC1 validation
+
+The checked source commit 78997438d758d4fd4deb8b4624c900c26c22f729 and its normal merge 9940a1b5c9c5a3ca85ea43414ba395baad8f016e
+have the same tree. Three source-only workloads completed their own 24-hour
+core, native session/cache and Python session runs.
+
+Public core archive SHA-256 is 28cc75d00bed89d6313ea1bdb1d65eaae2ca1058d2508cb247110245bd3f259a.
+Public companion archive SHA-256 is 3705deb62bb8aaa0ceb6e7ecce3a8d01ad9f0e9e80825b4c5401e960d3a6a2ee.
+
+| Actual registry workload | Own seconds | Verified count |
+| --- | ---: | ---: |
+| Core acknowledged mutations | 86400.607325 | 189,330 |
+| Native session requests | 86400.220268 | 1,334,267 |
+| Python session requests | 86400.087974 | 1,620,184 |
+| Mapped record checks | 86400.017791 | 138,458,088 |
+
+The mapped reader observed 354
+generations and verified the final core publisher receipt.
+
+The remote annotated tag object 7cb7e9a210244c63fd8d23c1350fd0b4f4eb60bc resolves to 9940a1b5c9c5a3ca85ea43414ba395baad8f016e.
+Both fresh-cache tag installations passed. The installed registry CLI matched
+neighbor ordering, original metadata and f64 distance bits for exact and filtered
+queries in the snapshot session and batch commands. All 71 document tests
+passed. The isolated Python 1.11.5rc1 wheel passed with the exact registry CLI.
+
+[Tag CI](https://github.com/gay00ung/vecnook/actions/runs/47619092780)
+verified both packages with Rust 1.89 and stable on Linux x64, macOS ARM64,
+Windows 11 ProductType 1 ARM64 NTFS and Windows Server ProductType 3 x64 NTFS.
+[Native archive CI](https://github.com/gay00ung/vecnook/actions/runs/47619092779)
+supplied four core and four companion archives with executable receipts.
+
+The official core and paired gates verified the exact public archives and
+completed workload receipts. The [checked 1.11.5 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.5-rc.1) has 79 assets
+with verified server sizes and digests, independent unauthenticated downloads
+and 78 SHA256SUMS entries.
+
+Stable 1.11.5 has a separate version and documentation promotion with normal
+PR and main CI, candidate-equivalence checks, actual registry and tag installs,
+and verification of the published assets.

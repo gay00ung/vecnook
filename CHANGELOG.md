@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.11.5
+
+- Batch physically contiguous original records in ascending ID order for exact
+  searches with the default snapshot file reader. If a grouped read fails, the
+  reader checks the first record individually to preserve error order.
+  [#41](https://github.com/gay00ung/vecnook/pull/41)
+- Pair core and Python wheel 1.11.5 with optional companion 0.1.14. The companion
+  pins the exact core version and maps complete segments.
+- The [checked 1.11.5 RC1](https://github.com/gay00ung/vecnook/releases/tag/v1.11.5-rc.1) records three source and four actual registry workloads,
+  71 document tests, both remote tag installs, eight native archives and
+  independent verification of all public release assets.
+
+<details>
+<summary>Prerelease history</summary>
+
 ## 1.11.5-rc.1
 
 - Batch reads of physically contiguous records during exact snapshot searches
@@ -10,6 +25,8 @@
   ordering and partial read errors with regression tests.
 - Candidate versions are core 1.11.5-rc.1, Python wheel 1.11.5rc1 and optional
   companion 0.1.14-rc.1. Follow [1.11.5 candidate QA](https://github.com/gay00ung/vecnook/blob/main/docs/qa-1.11.5.md).
+
+</details>
 
 ## 1.11.4
 
